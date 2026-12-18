@@ -105,6 +105,27 @@ class AccountTest(unittest.TestCase):
 
 
 class SnapshotTest(unittest.TestCase):
+    def test_editing_a_loaded_snapshot_does_not_change_replay(self) -> None:
+        store, snapshots = EventStore(), SnapshotStore(every=2)
+        self.assertIsNone(snapshots.latest("a"))
+        snapshots.maybe_save("a", opened_with(store, "a", 100))
+        account = snapshots.latest("a")
+        self.assertIsNotNone(account)
+        account.balance = 0
+        restored = Account.load(store, "a", snapshot=snapshots.latest("a"))
+        self.assertEqual(restored, Account.load(store, "a"))
+        self.assertEqual(restored.events_applied, 0)
+
+    def test_applying_an_event_does_not_advance_the_saved_snapshot(self) -> None:
+        store, snapshots = EventStore(), SnapshotStore(every=2)
+        original = opened_with(store, "a", 100)
+        snapshots.maybe_save("a", original)
+        account = snapshots.latest("a")
+        self.assertIsNotNone(account)
+        account.apply(store.append("a", "Deposited", 25, expected_version=2))
+        self.assertEqual(account, Account.load(store, "a"))
+        self.assertEqual(snapshots.latest("a"), original)
+
     def test_loading_from_a_snapshot_gives_the_same_state_with_less_replay(self) -> None:
         store, snapshots = EventStore(), SnapshotStore(every=10)
         live = opened_with(store, "a")

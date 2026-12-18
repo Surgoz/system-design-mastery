@@ -21,7 +21,7 @@ Terms used below:
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 @dataclass(frozen=True)  # frozen: an event, once written, never changes
@@ -125,4 +125,6 @@ class SnapshotStore:
             self._latest[stream] = Account(account.balance, account.is_open, account.version)
 
     def latest(self, stream: str) -> Account | None:
-        return self._latest.get(stream)
+        # A caller may apply more events without changing the saved snapshot.
+        saved = self._latest.get(stream)
+        return replace(saved) if saved is not None else None
